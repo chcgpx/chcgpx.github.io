@@ -1,2 +1,5 @@
-# My personal web page
-> [chcgpx web](https://chcgpx.github.io/)
+# 台灣電商比價網頁
+
+這個專案提供一個可直接部署在 GitHub Pages 的單頁工具，能輸入商品關鍵字後，自動嘗試比對台灣常見電商平台價格（momo、PChome 24h、蝦皮、Yahoo購物中心），並標示最低價平台。
+
+> 注意：部份網站有反爬蟲或動態渲染機制，某些查詢可能無法完整抓到價格。
