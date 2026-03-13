@@ -1,9 +1,311 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-Hant">
 <head>
-	<title>Hello, GitHub</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台灣電商比價助手</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #1b1f24;
+      --muted: #5f6b7a;
+      --primary: #2563eb;
+      --success: #0a8a42;
+      --danger: #c53030;
+      --border: #dbe3ef;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 24px 16px 40px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.9rem;
+    }
+
+    .subtitle {
+      margin-top: 8px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-top: 18px;
+      box-shadow: 0 6px 20px rgba(21, 32, 56, 0.06);
+    }
+
+    .search-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 1rem;
+    }
+
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 0 16px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.98rem;
+      cursor: pointer;
+      min-height: 42px;
+      white-space: nowrap;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.4;
+      margin: 0;
+    }
+
+    .status {
+      margin-top: 10px;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      padding: 10px 6px;
+      font-size: 0.96rem;
+      vertical-align: top;
+    }
+
+    .price {
+      font-weight: 700;
+    }
+
+    .best {
+      color: var(--success);
+      font-weight: 700;
+    }
+
+    .error {
+      color: var(--danger);
+    }
+
+    .links a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    .links a:hover {
+      text-decoration: underline;
+    }
+
+    .badge {
+      display: inline-block;
+      margin-left: 6px;
+      font-size: 0.78rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e8f0ff;
+      color: var(--primary);
+    }
+
+    @media (max-width: 640px) {
+      .search-row { grid-template-columns: 1fr; }
+      button { width: 100%; }
+      th:nth-child(4), td:nth-child(4) { display: none; }
+    }
+  </style>
 </head>
 <body>
-<h1>Good</h1>
+  <div class="container">
+    <h1>台灣常見電商自動比價</h1>
+    <p class="subtitle">
+      輸入商品名稱後，系統會自動嘗試抓取各平台搜尋頁中的價格資訊，找出目前最低價。
+      <span class="badge">momo / PChome24h / 蝦皮 / Yahoo購物</span>
+    </p>
+
+    <section class="panel">
+      <div class="search-row">
+        <input id="keywordInput" type="text" placeholder="例如：iPhone 15 128G" />
+        <button id="compareBtn">開始自動比價</button>
+      </div>
+      <p class="hint">
+        備註：部分電商有反爬蟲或動態載入限制，若無法抓到價格，會顯示「抓取失敗」，你仍可點擊搜尋連結手動確認。
+      </p>
+      <div id="status" class="status">尚未執行比價。</div>
+    </section>
+
+    <section class="panel">
+      <h2 style="margin:0 0 6px;font-size:1.2rem;">比價結果</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>平台</th>
+            <th>最低偵測價格</th>
+            <th>狀態</th>
+            <th>備註</th>
+          </tr>
+        </thead>
+        <tbody id="resultBody">
+          <tr><td colspan="4" class="hint">請先輸入商品後執行比價。</td></tr>
+        </tbody>
+      </table>
+      <p id="winner" style="margin-top:12px;font-weight:700;"></p>
+      <div class="links" id="searchLinks"></div>
+    </section>
+  </div>
+
+  <script>
+    const platforms = [
+      {
+        name: "momo購物網",
+        searchUrl: (q) => `https://www.momoshop.com.tw/search/searchShop.jsp?keyword=${encodeURIComponent(q)}`
+      },
+      {
+        name: "PChome 24h",
+        searchUrl: (q) => `https://24h.pchome.com.tw/search/?q=${encodeURIComponent(q)}`
+      },
+      {
+        name: "蝦皮購物",
+        searchUrl: (q) => `https://shopee.tw/search?keyword=${encodeURIComponent(q)}`
+      },
+      {
+        name: "Yahoo購物中心",
+        searchUrl: (q) => `https://tw.buy.yahoo.com/search/product?p=${encodeURIComponent(q)}`
+      }
+    ];
+
+    const keywordInput = document.getElementById("keywordInput");
+    const compareBtn = document.getElementById("compareBtn");
+    const statusEl = document.getElementById("status");
+    const resultBody = document.getElementById("resultBody");
+    const winnerEl = document.getElementById("winner");
+    const linksEl = document.getElementById("searchLinks");
+
+    function extractPrices(rawText) {
+      const matches = rawText.match(/(?:NT\$|\$|TWD)?\s?\d{2,3}(?:,\d{3})*(?:\.\d{1,2})?/g) || [];
+      const values = matches
+        .map((m) => Number(m.replace(/[^\d.]/g, "")))
+        .filter((n) => Number.isFinite(n) && n >= 50 && n <= 500000);
+      const unique = [...new Set(values)];
+      return unique.sort((a, b) => a - b);
+    }
+
+    async function fetchPlatformPrice(platform, keyword) {
+      const url = platform.searchUrl(keyword);
+      const proxyUrl = `https://r.jina.ai/http://${url.replace(/^https?:\/\//, "")}`;
+      try {
+        const res = await fetch(proxyUrl, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        const prices = extractPrices(text);
+
+        if (!prices.length) {
+          return { ...platform, price: null, ok: false, note: "未偵測到有效價格", link: url };
+        }
+
+        return {
+          ...platform,
+          price: prices[0],
+          ok: true,
+          note: `共偵測 ${prices.length} 組價格` ,
+          link: url
+        };
+      } catch (err) {
+        return { ...platform, price: null, ok: false, note: `抓取失敗：${err.message}`, link: url };
+      }
+    }
+
+    function renderResults(rows) {
+      resultBody.innerHTML = "";
+      const validRows = rows.filter((r) => r.ok && r.price !== null);
+      const minPrice = validRows.length ? Math.min(...validRows.map((r) => r.price)) : null;
+
+      rows.forEach((row) => {
+        const tr = document.createElement("tr");
+        const isBest = minPrice !== null && row.price === minPrice;
+
+        tr.innerHTML = `
+          <td>${row.name}${isBest ? ' <span class="best">(最低價)</span>' : ""}</td>
+          <td class="price">${row.price !== null ? `NT$ ${row.price.toLocaleString()}` : "--"}</td>
+          <td class="${row.ok ? "" : "error"}">${row.ok ? "成功" : "失敗"}</td>
+          <td>${row.note}</td>
+        `;
+
+        resultBody.appendChild(tr);
+      });
+
+      if (minPrice === null) {
+        winnerEl.textContent = "目前無法自動判斷最低價（可用下方連結手動查看）。";
+        winnerEl.className = "error";
+      } else {
+        const winners = validRows.filter((r) => r.price === minPrice).map((r) => r.name);
+        winnerEl.textContent = `🏆 最便宜平台：${winners.join("、")}（NT$ ${minPrice.toLocaleString()}）`;
+        winnerEl.className = "best";
+      }
+
+      linksEl.innerHTML = rows
+        .map((r) => `<p><a href="${r.link}" target="_blank" rel="noopener noreferrer">前往 ${r.name} 搜尋結果</a></p>`)
+        .join("");
+    }
+
+    compareBtn.addEventListener("click", async () => {
+      const keyword = keywordInput.value.trim();
+      if (!keyword) {
+        statusEl.textContent = "請先輸入商品名稱。";
+        statusEl.className = "status error";
+        return;
+      }
+
+      compareBtn.disabled = true;
+      winnerEl.textContent = "";
+      linksEl.innerHTML = "";
+      statusEl.className = "status";
+      statusEl.textContent = "比價中，請稍候...";
+      resultBody.innerHTML = `<tr><td colspan="4" class="hint">正在抓取各平台資料...</td></tr>`;
+
+      const jobs = platforms.map((p) => fetchPlatformPrice(p, keyword));
+      const rows = await Promise.all(jobs);
+      renderResults(rows);
+
+      const successCount = rows.filter((r) => r.ok).length;
+      statusEl.textContent = `比價完成：${rows.length} 個平台中，${successCount} 個成功抓取。`;
+      compareBtn.disabled = false;
+    });
+  </script>
 </body>
 </html>
